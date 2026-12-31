@@ -16,102 +16,84 @@ import android.widget.Toast
 
 class MainActivity : Activity() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-    private lateinit var languageStatus: TextView
+    private lateinit var status: TextView
+    private val prefs by lazy { getSharedPreferences("buddy_settings", MODE_PRIVATE) }
+
+    private fun button(label: String, action: () -> Unit) = Button(this).apply {
+        text = label
+        setOnClickListener { action() }
+    }
+
+    private fun service(action: String) {
+        val i = Intent(this, FloatingBuddyService::class.java).setAction(action)
+        if (action == FloatingBuddyService.ACTION_START && Build.VERSION.SDK_INT >= 26) startForegroundService(i)
+        else startService(i)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val prefs = getSharedPreferences("buddy_settings", MODE_PRIVATE)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 100)
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(22), dp(34), dp(22), dp(24))
+            setPadding(dp(20), dp(24), dp(20), dp(22))
             setBackgroundColor(0xFF17131C.toInt())
         }
-        val title = TextView(this).apply {
-            text = "🦚  MURUGAN BUDDY"
-            textSize = 25f
-            setTextColor(0xFFFFD889.toInt())
-            gravity = Gravity.CENTER
+        fun label(value: String, size: Float = 15f) = TextView(this).apply {
+            text = value; textSize = size; setTextColor(0xFFF4EBDD.toInt())
+            gravity = Gravity.CENTER; setPadding(dp(4), dp(7), dp(4), dp(7))
         }
-        val subtitle = TextView(this).apply {
-            text = "A gentle floating companion"
-            textSize = 15f
-            setTextColor(0xFFE8DCCB.toInt())
-            gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, dp(18))
+        root.addView(label("🦚  MURUGAN BUDDY", 25f))
+        root.addView(label("உங்கள் திரையில் எப்போதும் உடன் இருக்கும் நண்பன்", 14f))
+        root.addView(label("LANGUAGE / மொழி", 13f))
+        val langs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        langs.addView(button("தமிழ்") { prefs.edit().putString("language","ta").apply(); refresh() }, LinearLayout.LayoutParams(0,dp(48),1f))
+        langs.addView(button("Tanglish") { prefs.edit().putString("language","tl").apply(); refresh() }, LinearLayout.LayoutParams(0,dp(48),1f))
+        langs.addView(button("English") { prefs.edit().putString("language","en").apply(); refresh() }, LinearLayout.LayoutParams(0,dp(48),1f))
+        root.addView(langs)
+        root.addView(label("CHARACTER MOTION / அசைவு", 13f))
+        val motions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("Idle","Walk","Bounce","Follow").forEach { mode ->
+            motions.addView(button(mode) { prefs.edit().putString("motion",mode.lowercase()).apply(); refresh() },
+                LinearLayout.LayoutParams(0,dp(46),1f))
         }
-        val description = TextView(this).apply {
-            text = "Enable overlay permission, choose your language and start your companion. Drag Murugan anywhere; tap the character for a friendly reminder."
-            textSize = 15f
-            setTextColor(0xFFF4EBDD.toInt())
-            gravity = Gravity.CENTER
-            setPadding(dp(8), dp(8), dp(8), dp(20))
+        root.addView(motions)
+        root.addView(label("AUTO QUESTION INTERVAL / கேள்வி நேரம்", 13f))
+        val intervals = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf(5,15,30,60,120).forEach { minutes ->
+            intervals.addView(button("${minutes}m") { prefs.edit().putInt("interval",minutes).apply(); refresh() },
+                LinearLayout.LayoutParams(0,dp(46),1f))
         }
-        languageStatus = TextView(this).apply {
-            textSize = 16f
-            setTextColor(0xFFFFD889.toInt())
-            gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, dp(8))
+        root.addView(intervals)
+        root.addView(label("BUDDY SIZE", 13f))
+        val sizes = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("Small" to 110, "Medium" to 150, "Large" to 190).forEach { (name,size) ->
+            sizes.addView(button(name) { prefs.edit().putInt("size",size).apply(); refresh(); service(FloatingBuddyService.ACTION_RELOAD) },
+                LinearLayout.LayoutParams(0,dp(46),1f))
         }
-        fun refreshLanguage() {
-            languageStatus.text = if (prefs.getString("language", "ta") == "ta") "Language: தமிழ்" else "Language: English"
-        }
-        val tamil = Button(this).apply {
-            text = "தமிழ்"
-            setOnClickListener {
-                prefs.edit().putString("language", "ta").apply()
-                refreshLanguage()
-                Toast.makeText(this@MainActivity, "தமிழ் தேர்வு செய்யப்பட்டது", Toast.LENGTH_SHORT).show()
-            }
-        }
-        val english = Button(this).apply {
-            text = "English"
-            setOnClickListener {
-                prefs.edit().putString("language", "en").apply()
-                refreshLanguage()
-                Toast.makeText(this@MainActivity, "English selected", Toast.LENGTH_SHORT).show()
-            }
-        }
-        val languageRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            addView(tamil, LinearLayout.LayoutParams(0, dp(48), 1f))
-            addView(english, LinearLayout.LayoutParams(0, dp(48), 1f))
-        }
-        val permission = Button(this).apply {
-            text = "1. Enable floating permission"
-            setOnClickListener {
-                if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this@MainActivity)) {
-                    startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-                } else Toast.makeText(this@MainActivity, "Overlay permission is already enabled", Toast.LENGTH_SHORT).show()
-            }
-        }
-        val start = Button(this).apply {
-            text = "2. Start floating Murugan"
-            setOnClickListener {
-                if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this@MainActivity)) {
-                    Toast.makeText(this@MainActivity, "Enable floating permission first", Toast.LENGTH_LONG).show()
-                } else {
-                    val i = Intent(this@MainActivity, FloatingBuddyService::class.java).setAction(FloatingBuddyService.ACTION_START)
-                    if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
-                    Toast.makeText(this@MainActivity, "Murugan Buddy started", Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-        val stop = Button(this).apply {
-            text = "Stop floating buddy"
-            setOnClickListener {
-                startService(Intent(this@MainActivity, FloatingBuddyService::class.java).setAction(FloatingBuddyService.ACTION_STOP))
-                Toast.makeText(this@MainActivity, "Murugan Buddy stopped", Toast.LENGTH_SHORT).show()
-            }
-        }
-        listOf<View>(title, subtitle, description, languageStatus, languageRow, permission, start, stop).forEach { view ->
-            val height = if (view is Button || view === languageRow) dp(52) else -2
-            root.addView(view, LinearLayout.LayoutParams(-1, height).apply { bottomMargin = dp(10) })
-        }
-        refreshLanguage()
+        root.addView(sizes)
+        status = label("", 13f)
+        root.addView(status)
+        root.addView(button("1. Enable display-over-apps permission") {
+            if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            } else Toast.makeText(this,"Overlay permission enabled",Toast.LENGTH_SHORT).show()
+        }, LinearLayout.LayoutParams(-1,dp(52)))
+        root.addView(button("2. START MURUGAN BUDDY") {
+            if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
+                Toast.makeText(this,"Enable overlay permission first",Toast.LENGTH_LONG).show()
+            } else { service(FloatingBuddyService.ACTION_START); Toast.makeText(this,"Buddy started",Toast.LENGTH_SHORT).show() }
+        }, LinearLayout.LayoutParams(-1,dp(54)))
+        root.addView(button("STOP BUDDY") { service(FloatingBuddyService.ACTION_STOP) }, LinearLayout.LayoutParams(-1,dp(50)))
+        root.addView(label("Auto questions run while the floating service is active. Android battery restrictions may pause background work.",12f))
         setContentView(root)
+        refresh()
+    }
+
+    private fun refresh() {
+        if (!::status.isInitialized) return
+        status.text = "Language: ${prefs.getString("language","ta")}   •   Motion: ${prefs.getString("motion","idle")}   •   Every ${prefs.getInt("interval",15)} min   •   Size: ${prefs.getInt("size",150)}"
     }
 }

@@ -1,35 +1,31 @@
-# Murugan Floating Buddy (Android)
+# Murugan Floating Buddy — Android v2 prototype
 
-A native Kotlin floating companion for Android 8.0+ with a Tamil/English setup screen, animated draggable mascot, spoken reminders and a persistent foreground notification.
+A native Kotlin Android overlay companion with a configurable dashboard, Tamil/Tanglish/English text and speech prompts, automatic wellness check-ins, and animated mascot states.
 
-## Features
-- Overlay permission onboarding and a simple start/stop dashboard
-- Tamil and English language selection (Android Text-to-Speech voice availability depends on the device)
-- Foreground service with an ongoing notification and a Stop action
-- Draggable floating Murugan-inspired original vector mascot with a gentle bobbing animation
-- Tap-to-open reminder popup with Yes / Not now actions
-- Spoken reminder and response using Android Text-to-Speech
-- GitHub Actions workflow to build and upload a debug APK
+## Included in v2
+- Tamil, Tanglish and English prompt / TTS language selection (device voice support varies)
+- Automatic rotating questions while the foreground service is running; interval choices 5, 15, 30, 60 or 120 minutes
+- Yes / No response buttons with spoken acknowledgement
+- Character size presets (small, medium, large)
+- Idle, walk-style bob, bounce and follow-style movement presets
+- Draggable overlay, tap-to-prompt and persistent notification Stop action
+- Android 13+ notification permission request and overlay-permission onboarding
 
 ## Build
-Open this folder in Android Studio (Hedgehog or newer), allow Gradle sync, then Build > Build APK(s).
-Or run `gradle assembleDebug` with JDK 17, Android SDK platform 35 and build-tools 35.0.0.
+Requires JDK 17, Android SDK platform 35, build-tools 35.0.0 and Gradle 8.9.
+Run `gradle --no-daemon assembleDebug`. GitHub Actions also builds on pushes to main and feature branches; download the `MuruganFloatingBuddy-APK` artifact from a successful run.
 
-GitHub Actions builds on pushes to `main` and `feature/**`, and can also be started manually. Download the artifact named `MuruganFloatingBuddy-APK` from the completed workflow run.
-
-## Install and use
+## Setup
 1. Install the debug APK.
-2. Open Murugan Buddy.
-3. Tap **Enable floating permission** and enable “Display over other apps”.
-4. Choose Tamil or English.
-5. Tap **Start floating Murugan**.
-6. Drag the mascot; tap it to open and hear the reminder.
-7. Stop it from the app or from the persistent notification.
+2. Open Murugan Buddy and grant display-over-other-apps permission.
+3. Choose language, movement style, reminder interval and size.
+4. Start the buddy. The service must remain active for automatic questions.
+5. Drag the character to reposition it or tap to ask a question.
+6. Stop from the app or persistent notification.
 
-## Limitations and privacy
-- The mascot is an original Canvas-drawn stylised placeholder, not a photorealistic 3D Murugan model or the exact artwork from the reference video. Use owned or licensed artwork for a closer visual match.
-- Tamil speech requires a Tamil voice installed and supported by the device's Text-to-Speech engine; otherwise Android may fall back to its default voice.
-- The app does not read other apps' notifications, access contacts, record audio, or send personal data to a server.
-- Android, OEM battery management, secure screens, permission screens and some full-screen apps can suppress overlays. Users may need to exempt the app from battery optimisation.
-- Foreground service and Google Play policy requirements should be rechecked before public release.
-- A successful CI build verifies compilation and APK packaging, not visual behaviour on every device. Test on the target Redmi device before relying on it.
+## Important scope notes
+- This is still a 2D Canvas-drawn mascot, not a full 3D rigged Murugan character. Walking/follow/bounce are lightweight 2D motion presets, not skeletal animation or pathfinding.
+- There is no connected generative AI, long-term conversational memory, or speech-to-text conversation in this build. The prompts are an offline rotating set; Text-to-Speech uses Android's installed voices.
+- Automatic prompts run only while the foreground service is active. Android battery management may stop or delay background work.
+- The app does not read other apps' notifications, record audio, access contacts, or send user data to a server.
+- Build success confirms compilation and artifact packaging; it does not replace real-device functional testing.
