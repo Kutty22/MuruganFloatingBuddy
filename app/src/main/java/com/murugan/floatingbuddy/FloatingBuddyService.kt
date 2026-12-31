@@ -5,6 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.*
 import android.os.Build
+import android.os.Bundle
+import android.content.pm.PackageManager
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -22,6 +27,7 @@ class FloatingBuddyService : Service(), TextToSpeech.OnInitListener {
     private var popup: View? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private var speechRecognizer: SpeechRecognizer? = null
     private val channel = "murugan_buddy_running"
     private val handler = Handler(Looper.getMainLooper())
     private var questionIndex = 0
@@ -65,7 +71,10 @@ class FloatingBuddyService : Service(), TextToSpeech.OnInitListener {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when(intent?.action) {
             ACTION_STOP -> { stopSelf(); return START_NOT_STICKY }
-            ACTION_RELOAD -> { removeBuddy(); if (buddy == null) showBuddy(); return START_STICKY }
+            ACTION_RELOAD -> {
+                if (buddy != null) { removeBuddy(); showBuddy(); return START_STICKY }
+                stopSelf(); return START_NOT_STICKY
+            }
         }
         startForeground(NOTIFICATION_ID, notification())
         if (buddy == null) showBuddy()
@@ -155,11 +164,70 @@ class FloatingBuddyService : Service(), TextToSpeech.OnInitListener {
             }
         }
         row.addView(yes,LinearLayout.LayoutParams(0,dp(48),1f)); row.addView(no,LinearLayout.LayoutParams(0,dp(48),1f))
-        box.addView(heading); box.addView(msg); box.addView(row)
+        val voice = Button(this).apply {
+            text = when(lang) { "ta" -> "🎙 குரலில் பேசுங்கள்"; "tl" -> "🎙 Voice-la pesunga"; else -> "🎙 Speak to Buddy" }
+            setOnClickListener { startVoiceInput(msg) }
+        }
+        box.addView(heading); box.addView(msg); box.addView(row); box.addView(voice)
         val pp=WindowManager.LayoutParams(dp(310),-2,type,WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT)
         pp.gravity=Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; pp.y=dp(90); popup=box
         try { wm.addView(box,pp) } catch(_:Exception) { popup=null }
         speak(question)
+    }
+
+    private fun startVoiceInput(message: TextView) {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            message.text = if (language()=="ta") "முதலில் app-ல் microphone permission கொடுக்கவும்." else "Please grant microphone permission in the app first."
+            speak(message.text.toString())
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            message.text = if (language()=="ta") "இந்த மொபைலில் voice recognition கிடைக்கவில்லை." else "Voice recognition is unavailable on this device."
+            speak(message.text.toString())
+            return
+        }
+        try {
+            speechRecognizer?.destroy()
+            val recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+            speechRecognizer = recognizer
+            recognizer.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) {
+                    message.text = if (language()=="ta") "கேட்கிறேன்... பேசுங்கள்." else "Listening... speak now."
+                }
+                override fun onBeginningOfSpeech() { }
+                override fun onRmsChanged(rmsdB: Float) { }
+                override fun onBufferReceived(buffer: ByteArray?) { }
+                override fun onEndOfSpeech() { message.text = if (language()=="ta") "உங்கள் பதிலை புரிந்துகொள்கிறேன்..." else "Processing your voice..." }
+                override fun onError(error: Int) {
+                    message.text = if (language()=="ta") "குரலைப் புரிந்துகொள்ள முடியவில்லை. மீண்டும் முயற்சிக்கவும்." else "I couldn't understand. Please try again."
+                }
+                override fun onResults(results: Bundle?) {
+                    val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                    if (heard.isNullOrBlank()) {
+                        message.text = if (language()=="ta") "குரல் கிடைக்கவில்லை. மீண்டும் முயற்சிக்கவும்." else "No speech detected. Please try again."
+                    } else {
+                        message.text = "நீங்கள் சொன்னது / You said:\n$heard"
+                        val reply = when (language()) {
+                            "ta" -> if (heard.contains("நன்றி") || heard.contains("சரி")) "சந்தோஷம்! உங்களுக்கு உதவ நான் இங்கே இருக்கிறேன்." else "உங்கள் குரல் எனக்குக் கிடைத்தது. வெற்றி வேல் முருகா!"
+                            "tl" -> "Unga voice enakku ketuchu. Nandri! Vel Vel Muruga!"
+                            else -> "I heard you. Thank you for talking with me. Vel Vel Muruga!"
+                        }
+                        speak(reply)
+                    }
+                }
+                override fun onPartialResults(partialResults: Bundle?) { }
+                override fun onEvent(eventType: Int, params: Bundle?) { }
+            })
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, when(language()) { "ta" -> "ta-IN"; else -> "en-IN" })
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            }
+            recognizer.startListening(intent)
+        } catch (_: Exception) {
+            message.text = if (language()=="ta") "Voice service தொடங்க முடியவில்லை." else "Could not start voice recognition."
+        }
     }
 
     private fun dismissPopup() { popup?.let { try { wm.removeView(it) } catch(_:Exception) {} }; popup=null }
@@ -168,6 +236,7 @@ class FloatingBuddyService : Service(), TextToSpeech.OnInitListener {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null); removeBuddy()
+        speechRecognizer?.cancel(); speechRecognizer?.destroy(); speechRecognizer=null
         tts?.stop(); tts?.shutdown(); tts=null
         if(Build.VERSION.SDK_INT>=24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)
         super.onDestroy()
