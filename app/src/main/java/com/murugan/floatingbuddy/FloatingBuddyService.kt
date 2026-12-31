@@ -71,7 +71,10 @@ class FloatingBuddyService : Service(), TextToSpeech.OnInitListener {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when(intent?.action) {
             ACTION_STOP -> { stopSelf(); return START_NOT_STICKY }
-            ACTION_RELOAD -> { removeBuddy(); if (buddy == null) showBuddy(); return START_STICKY }
+            ACTION_RELOAD -> {
+                if (buddy != null) { removeBuddy(); showBuddy(); return START_STICKY }
+                stopSelf(); return START_NOT_STICKY
+            }
         }
         startForeground(NOTIFICATION_ID, notification())
         if (buddy == null) showBuddy()
