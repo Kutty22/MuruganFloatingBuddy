@@ -94,7 +94,7 @@ class FloatingBuddyService : Service(), TextToSpeech.OnInitListener {
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
         val p = WindowManager.LayoutParams(
-            dp(116), dp(150), type,
+            dp(150), dp(175), type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         )
@@ -200,32 +200,68 @@ private class BuddyView(c: Context) : View(c) {
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
     private val start=System.currentTimeMillis()
     private val handler=Handler(Looper.getMainLooper())
-    private val tick=object:Runnable { override fun run(){ invalidate(); handler.postDelayed(this,45) } }
+    private val tick=object:Runnable { override fun run(){ invalidate(); handler.postDelayed(this,35) } }
     init { handler.post(tick) }
 
+    private fun fill(color:Int) { paint.color=color; paint.style=Paint.Style.FILL; paint.shader=null }
     override fun onDraw(canvas:Canvas) {
         super.onDraw(canvas)
         val t=(System.currentTimeMillis()-start)/1000f
-        val bob=sin(t*2.2f)*4f
-        val cx=width/2f; val cy=height*.48f+bob
-        // Peacock fan
-        for(i in 0..6) {
-            val a=Math.toRadians((205+i*21).toDouble())
-            val ex=cx+cos(a).toFloat()*42; val ey=cy+sin(a).toFloat()*48
-            paint.color=0xFF168A83.toInt(); canvas.drawOval(ex-7,ey-15,ex+7,ey+15,paint)
-            paint.color=0xFFDBB64E.toInt(); canvas.drawCircle(ex,ey,4f,paint)
+        val bob=sin(t*2.0f)*5f
+        val cx=width/2f
+        val scale=(width/150f).coerceAtMost(height/175f)
+        canvas.save()
+        canvas.translate(cx, height*0.48f+bob)
+        canvas.scale(scale,scale)
+        // Soft golden aura
+        paint.shader=RadialGradient(0f,0f,76f,intArrayOf(0x55FFD76A,0x22FFD76A,0x00FFD76A),null,Shader.TileMode.CLAMP)
+        canvas.drawCircle(0f,0f,76f,paint)
+        paint.shader=null
+        // Peacock feather fan with jewel eyes
+        for(i in 0..8) {
+            val a=Math.toRadians((202+i*19).toDouble())
+            val ex=cos(a).toFloat()*53f
+            val ey=sin(a).toFloat()*58f-10f
+            fill(0xFF087F79.toInt())
+            canvas.save(); canvas.rotate((i-4)*9f,ex,ey)
+            canvas.drawOval(ex-8f,ey-19f,ex+8f,ey+19f,paint)
+            fill(0xFF1A9B91.toInt()); canvas.drawOval(ex-5f,ey-14f,ex+5f,ey+14f,paint)
+            fill(0xFFFFD45C.toInt()); canvas.drawCircle(ex,ey,5f,paint)
+            fill(0xFF2457A6.toInt()); canvas.drawCircle(ex,ey,2.8f,paint)
+            canvas.restore()
         }
-        // Original stylised devotional mascot artwork
-        paint.color=0xFF176EAB.toInt(); canvas.drawOval(cx-25,cy+20,cx+25,cy+76,paint)
-        paint.color=0xFFFFD2A0.toInt(); canvas.drawCircle(cx,cy+2,25f,paint)
-        paint.color=0xFFFFC83D.toInt()
-        val crown=Path().apply { moveTo(cx-20,cy-17); lineTo(cx-13,cy-43); lineTo(cx-3,cy-26); lineTo(cx+7,cy-47); lineTo(cx+17,cy-17); close() }
-        canvas.drawPath(crown,paint)
-        paint.color=0xFF35251B.toInt(); canvas.drawCircle(cx-8,cy+2,2.5f,paint); canvas.drawCircle(cx+8,cy+2,2.5f,paint)
-        paint.color=0xFFB52C36.toInt(); canvas.drawOval(cx-7,cy+11,cx+7,cy+15,paint)
-        paint.color=0xFFD7A53C.toInt(); canvas.drawRoundRect(cx-30,cy+70,cx+30,cy+79,8f,8f,paint)
-        paint.color=0xFF6B4A21.toInt(); paint.textSize=11f; paint.textAlign=Paint.Align.CENTER
-        canvas.drawText("MURUGA",cx,height-5f,paint)
+        // Blue silk body and golden shawl
+        fill(0xFF174E9A.toInt())
+        canvas.drawOval(-31f,20f,31f,93f,paint)
+        fill(0xFFFFC84D.toInt())
+        val sash=Path().apply { moveTo(-25f,30f); lineTo(22f,54f); lineTo(15f,66f); lineTo(-29f,43f); close() }
+        canvas.drawPath(sash,paint)
+        // Neck and face
+        fill(0xFFFFD5A5.toInt()); canvas.drawRoundRect(-10f,14f,10f,34f,7f,7f,paint)
+        fill(0xFFFFD5A5.toInt()); canvas.drawCircle(0f,0f,31f,paint)
+        // Hair
+        fill(0xFF34231E.toInt())
+        canvas.drawArc(-31f,-29f,31f,23f,180f,180f,true,paint)
+        // Crown base and three points
+        fill(0xFFE6A923.toInt()); canvas.drawRoundRect(-27f,-28f,27f,-18f,5f,5f,paint)
+        val crown=Path().apply { moveTo(-24f,-24f); lineTo(-18f,-48f); lineTo(-5f,-29f); lineTo(2f,-54f); lineTo(12f,-29f); lineTo(22f,-45f); lineTo(27f,-24f); close() }
+        fill(0xFFFFD34E.toInt()); canvas.drawPath(crown,paint)
+        fill(0xFFB52C36.toInt()); canvas.drawCircle(1f,-37f,4f,paint)
+        // Eyes, brows, nose and smile
+        fill(0xFF34231E.toInt())
+        canvas.drawCircle(-10f,-1f,3.2f,paint); canvas.drawCircle(10f,-1f,3.2f,paint)
+        paint.strokeWidth=2.2f; paint.strokeCap=Paint.Cap.ROUND
+        canvas.drawLine(-15f,-8f,-7f,-10f,paint); canvas.drawLine(7f,-10f,15f,-8f,paint)
+        fill(0xFFD34A46.toInt()); canvas.drawOval(-7f,12f,7f,17f,paint)
+        // Sacred forehead mark
+        fill(0xFFFFF1D0.toInt()); canvas.drawRoundRect(-9f,-17f,9f,-13f,2f,2f,paint)
+        fill(0xFFCC3434.toInt()); canvas.drawCircle(0f,-20f,3.5f,paint)
+        // Gold necklaces and waist ornament
+        paint.style=Paint.Style.STROKE; paint.strokeWidth=3f; paint.color=0xFFFFD15A.toInt()
+        canvas.drawArc(-19f,25f,19f,58f,5f,170f,false,paint)
+        paint.style=Paint.Style.FILL
+        fill(0xFFFFD15A.toInt()); canvas.drawCircle(0f,49f,4f,paint)
+        canvas.restore()
     }
 
     override fun onDetachedFromWindow() {
