@@ -32,9 +32,10 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 100)
-        }
+        val requested = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) requested.add(android.Manifest.permission.POST_NOTIFICATIONS)
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) requested.add(android.Manifest.permission.RECORD_AUDIO)
+        if (requested.isNotEmpty()) requestPermissions(requested.toTypedArray(), 101)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -67,6 +68,11 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams(0,dp(46),1f))
         }
         root.addView(intervals)
+        root.addView(button("Automatic questions: " + if (prefs.getBoolean("auto_questions", true)) "ON" else "OFF") {
+            val enabled = !prefs.getBoolean("auto_questions", true)
+            prefs.edit().putBoolean("auto_questions", enabled).apply()
+            refresh()
+        }, LinearLayout.LayoutParams(-1, dp(48)))
         root.addView(label("BUDDY SIZE", 13f))
         val sizes = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         listOf("Small" to 110, "Medium" to 150, "Large" to 190).forEach { (name,size) ->
@@ -94,6 +100,6 @@ class MainActivity : Activity() {
 
     private fun refresh() {
         if (!::status.isInitialized) return
-        status.text = "Language: ${prefs.getString("language","ta")}   •   Motion: ${prefs.getString("motion","idle")}   •   Every ${prefs.getInt("interval",15)} min   •   Size: ${prefs.getInt("size",150)}"
+        status.text = "Language: ${prefs.getString("language","ta")}   •   Motion: ${prefs.getString("motion","idle")}   •   Every ${prefs.getInt("interval",15)} min   •   Size: ${prefs.getInt("size",150)}   •   Auto: ${if (prefs.getBoolean("auto_questions",true)) "ON" else "OFF"}"
     }
 }
