@@ -17,6 +17,7 @@ import android.widget.Toast
 class MainActivity : Activity() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private lateinit var status: TextView
+    private lateinit var autoToggle: Button
     private val prefs by lazy { getSharedPreferences("buddy_settings", MODE_PRIVATE) }
 
     private fun button(label: String, action: () -> Unit) = Button(this).apply {
@@ -68,11 +69,12 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams(0,dp(46),1f))
         }
         root.addView(intervals)
-        root.addView(button("Automatic questions: " + if (prefs.getBoolean("auto_questions", true)) "ON" else "OFF") {
+        val autoToggle = button("", action = {
             val enabled = !prefs.getBoolean("auto_questions", true)
             prefs.edit().putBoolean("auto_questions", enabled).apply()
             refresh()
-        }, LinearLayout.LayoutParams(-1, dp(48)))
+        })
+        root.addView(autoToggle, LinearLayout.LayoutParams(-1, dp(48)))
         root.addView(label("BUDDY SIZE", 13f))
         val sizes = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         listOf("Small" to 110, "Medium" to 150, "Large" to 190).forEach { (name,size) ->
@@ -81,6 +83,7 @@ class MainActivity : Activity() {
         }
         root.addView(sizes)
         status = label("", 13f)
+        this.autoToggle = autoToggle
         root.addView(status)
         root.addView(button("1. Enable display-over-apps permission") {
             if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
@@ -100,6 +103,7 @@ class MainActivity : Activity() {
 
     private fun refresh() {
         if (!::status.isInitialized) return
+        autoToggle.text = "Automatic questions: " + if (prefs.getBoolean("auto_questions",true)) "ON" else "OFF"
         status.text = "Language: ${prefs.getString("language","ta")}   •   Motion: ${prefs.getString("motion","idle")}   •   Every ${prefs.getInt("interval",15)} min   •   Size: ${prefs.getInt("size",150)}   •   Auto: ${if (prefs.getBoolean("auto_questions",true)) "ON" else "OFF"}"
     }
 }
